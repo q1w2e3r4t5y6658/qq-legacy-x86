@@ -77,6 +77,14 @@ sudo cp libvips-cpp.so.42 /opt/QQ/resources/app/sharp-lib/libvips-cpp.so.42
 
 ---
 
+## 二·五、懒得手动做？把这段丢给 AI
+
+仓库根目录的 [`PROMPT.md`](PROMPT.md) 是一段给编码助手（Claude Code / OpenCode / DSH 等）的提示词，
+整段复制过去，它会自动完成：确认 CPU 指令集 → 找内核崩溃证据 → 定位安装目录 →
+扫描带 AVX 的库 → 下载并校验替换文件 → 验证 → 给回滚方法。
+
+适合不想逐条敲命令的场景。
+
 ## 三、验证
 
 ```bash
