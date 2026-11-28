@@ -134,7 +134,44 @@ sudo ldconfig
 
 ---
 
-## 六、原理简述
+## 六、同样的思路适用于其它 Electron 应用
+
+微信、钉钉、飞书这类桌面客户端同样是 Electron + 原生库的组合，
+**只要它们的 SIGILL 也指向 libvips，就能用完全相同的办法修**——换库，不用重编。
+
+判断流程是通用的：
+
+```bash
+# 1) 看内核日志里崩的是哪个 .so
+sudo dmesg | grep -i "trap invalid opcode"
+# 或
+sudo journalctl -k | grep -i "invalid opcode"
+```
+
+- 如果是 `libvips-cpp.so.42` → 直接套用本仓库的方式（替换同名文件）
+- 如果是别的 `.so` → 用 `scripts/scan.sh <该应用的安装目录>` 扫一遍，找到带 AVX 的那个，
+  再判断它**有没有运行时 CPU 派发**：
+  - 有派发（ffmpeg / openssl 这类）→ 不是它的问题，继续往下找
+  - 没有派发 → 只能换库：优先找发行版编译的版本，没有再自己按本仓库的参数编
+
+几点实操提醒：
+
+1. **路径各不相同**：QQ 在 `/opt/QQ`，微信常见 `/opt/wechat` 或 `/usr/lib/wechat`，
+   钉钉、飞书也各有自己的目录，用 `find /opt /usr/lib -name 'libvips-cpp.so*'` 先定位。
+2. **可能有多份**：Electron 应用有时在多个子目录里各带一份，都要换。
+3. **升级会覆盖**：应用自动更新后补丁会被还原，需要重新执行一次；
+   可以把这个替换脚本放进升级后的启动流程里。
+4. **ARM 机器同理**，只是二进制要按 ARM 重新编译。
+
+本仓库的 `scripts/scan.sh` 接受任意目录参数，不限于 QQ：
+
+```bash
+./scripts/scan.sh /opt/wechat
+```
+
+---
+
+## 七、原理简述
 
 QQ 是 Electron 应用，图片处理走 `sharp`，`sharp` 依赖 `libvips`。
 QQ 自带的 `libvips-cpp.so.42` **按 AVX 编译且没有运行时 CPU 派发**，老 CPU 一执行就 SIGILL。
@@ -144,7 +181,7 @@ QQ 自带的 `libvips-cpp.so.42` **按 AVX 编译且没有运行时 CPU 派发**
 
 ---
 
-## 七、目录
+## 八、目录
 
 ```
 scripts/fix.sh    一键替换（容器 / 宿主机两种模式），自动备份与验证
@@ -152,7 +189,7 @@ scripts/scan.sh   扫描目录或容器里所有原生库的 AVX 指令数
 docs/             实测数据
 ```
 
-## 八、许可
+## 九、许可
 
 脚本与文档 MIT。QQ 客户端、libvips 等第三方组件归各自权利人所有，
 其许可与分发限制请自行遵守。
